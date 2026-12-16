@@ -1,4 +1,4 @@
-# ⚡ TharunSpeed
+﻿# ⚡ TharunSpeed
 
 Real-time network speed, latency, jitter, and hardware interface diagnostic engine built with Node.js, Express, WebSockets, and multi-stream browser telemetry.
 
@@ -12,9 +12,30 @@ Real-time network speed, latency, jitter, and hardware interface diagnostic engi
 
 ---
 
-## 🖼️ Visual Preview & System Architecture
+## 🖼️ Visual Preview
 
 > Static frontend assets are served from `public/` (with Netlify static deployment configuration in `netlify.toml`), while the full diagnostic backend runs via `server.js` and `get_wifi_info.ps1`.
+
+---
+
+## Existing Solutions & Critical Gaps
+
+- **Single-Stream & Coarse Sampling**: Basic browser speed tests often rely on single-connection downloads or infrequent polling, failing to saturate high-bandwidth links or surface short-lived throughput drops.
+- **Blind to Local Hardware & Route State**: Standard web speed testers report only public IP and raw Mbps, without visibility into whether traffic is traversing 2.4 GHz vs. 5 GHz Wi-Fi, wired Ethernet, USB tethering (RNDIS/Apple/Samsung/CDC NDIS), or a mobile hotspot.
+- **No Dual-Mode Fallback**: Many diagnostic tools either require a dedicated local backend to function at all or offer no local server mode for low-latency WebSocket and OS-level adapter telemetry.
+
+---
+
+## Proposed Solution
+
+TharunSpeed combines a multi-stream browser telemetry engine (`public/speed-engine.js`) with an optional Node.js/Express + WebSocket backend (`server.js`) and Windows PowerShell adapter inspector (`get_wifi_info.ps1`):
+- **Saturated Multi-Stream Benchmarking**: Runs 6 concurrent `fetch` download streams with 45 ms weighted moving-average sampling and 4 concurrent `XMLHttpRequest` upload workers (256 KB payloads), plus 6 high-resolution `performance.now()` latency/jitter samples.
+- **OS-Level Interface Classification**: Queries active IPv4 default routes via `Get-NetRoute` in `get_wifi_info.ps1` (with a 2-second TTL cache in `server.js`) to identify Wi-Fi bands, wired Ethernet, USB tethering, and mobile hotspots.
+- **Seamless Static Fallback**: Automatically falls back to Cloudflare edge endpoints, `navigator.connection`, and public IP/ISP APIs when deployed statically on Netlify.
+
+---
+
+## Technical Approach & System Architecture
 
 ```mermaid
 flowchart LR
@@ -24,6 +45,17 @@ flowchart LR
     Server -->|"2s TTL Cache"| PS["get_wifi_info.ps1 (Windows NetRoute & Adapter Telemetry)"]
     Server -->|"/api/ipinfo & /api/dns-benchmark"| Net["Public IP/ISP Lookup & DNS Benchmark"]
 ```
+
+- **Frontend Telemetry (`public/speed-engine.js`, `public/app.js`)**: Orchestrates concurrent download/upload streams, computes weighted moving-average throughput every 45 ms, and sanitizes carrier/ISP metadata with 5G/4G/Broadband classification.
+- **Backend & WebSocket Server (`server.js`)**: Exposes `/api/download`, `/api/upload`, `/api/ping`, `/api/dns-benchmark`, `/api/ipinfo` (redundant `ip-api.com` and `ipwho.is` lookups), `/api/wifi-diagnostics`, and a `/ws` WebSocket `ping`/`pong` handler.
+- **Hardware Telemetry (`get_wifi_info.ps1`)**: Inspects Windows `Get-NetRoute` metrics and network adapter properties to classify the active interface.
+
+---
+
+## Impact
+
+- **Actionable Root-Cause Diagnostics**: Correlates throughput, latency, and jitter directly with the active physical or tethered interface (e.g., 2.4 GHz congestion vs. 5 GHz or USB tethering) instead of showing isolated speed numbers.
+- **Zero-Friction Deployment**: Works both as a static web app on Netlify (`tkspeed.netlify.app`) and as a full local diagnostic suite with OS-level hardware telemetry.
 
 ---
 
