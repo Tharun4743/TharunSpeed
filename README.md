@@ -1,4 +1,4 @@
-﻿# ⚡ TharunSpeed
+# ⚡ TharunSpeed
 
 Real-time network speed, latency, jitter, and hardware interface diagnostic engine built with Node.js, Express, WebSockets, and multi-stream browser telemetry.
 
